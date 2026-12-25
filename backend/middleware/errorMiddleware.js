@@ -1,16 +1,13 @@
-const notFound = (req, res, next) => {
-	const error = new Error(`Not Found - ${req.originalUrl}`);
-	res.status(404);
-	next(error);
+export const httpError = (status, message) => Object.assign(new Error(message), { status });
+
+export const notFound = (req, res, next) => {
+  next(httpError(404, `Not Found - ${req.originalUrl}`));
 };
 
-const errorHandler = (err, req, res, next) => {
-	const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
-	res.status(statusCode);
-	res.json({
-		message: err.message,
-		stack: process.env.NODE_ENV === "production" ? null : err.stack,
-	});
+export const errorHandler = (err, req, res, next) => {
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({
+    message: status >= 500 ? "Something went wrong" : err.message,
+  });
 };
-
-export default {notFound, errorHandler};

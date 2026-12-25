@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ChatState } from "../Context/ChatProvider";
 import { Box, FormControl, IconButton, Input, Spinner, Text, useToast } from "@chakra-ui/react";
 import { ArrowBackIcon } from "@chakra-ui/icons";
@@ -12,132 +12,141 @@ import io from "socket.io-client";
 import Lottie from "react-lottie";
 import animationData from "../animations/typing.json";
 
-const ENDPOINT = process.env.BACKEND_PORT;
-let socket, selectedChatCompare;
+const TYPING_TIMEOUT_MS = 3000;
+
+const lottieOptions = {
+  loop: true,
+  autoplay: true,
+  animationData,
+  rendererSettings: {
+    preserveAspectRatio: "xMidYMid slice",
+  },
+};
 
 const SingleChat = ({ fetchAgain, setFetchAgain}) => {
-  const [socketConnected, setSocketConnected] = useState(false);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [newMessage, setNewMessage] = useState();
-  const [typing, setTyping] = useState(false);
+  const [newMessage, setNewMessage] = useState("");
   const [isTyping, setIsTyping] = useState(false);
 
-  const { user, selectedChat, setSelectedChat, notification, setNotification } = ChatState();
+  const socketRef = useRef(null);
+  const typingTimerRef = useRef(null);
+
+  const { user, selectedChat, setSelectedChat, setNotification } = ChatState();
   const toast = useToast();
+  const selectedChatId = selectedChat?.id;
 
-  const defaultOptions = {
-    loop: true,
-    autoplay: true,
-    animationData, animationData,
-    rendererSettings: {
-      preserveAspectRatio: "xMidYMid slice",
-    },
-  }
+  const stopTyping = useCallback((chatId) => {
+    if (!typingTimerRef.current) return;
+    clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = null;
+    socketRef.current.emit("stop typing", chatId);
+  }, []);
+
+  // One connection for as long as the chat page is open.
+  useEffect(() => {
+    const socket = io();
+    socketRef.current = socket;
+    return () => {
+      clearTimeout(typingTimerRef.current);
+      socket.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
-    socket = io(ENDPOINT);
-    socket.emit("setup",user);
-    socket.on("connected", () => setSocketConnected(true));
-    socket.on("typing", () => setIsTyping(true));
-    socket.on("stop typing", () => setIsTyping(false));
-  },[]);
+    const socket = socketRef.current;
 
-  useEffect(() => {
-    fetchMessages();
-
-    selectedChatCompare = selectedChat;
-  }, [selectedChat]);
-
-  useEffect(() => {
-    
-    socket.on("message recieved", (newMessageRecieved) => {
-      
-      if(!selectedChatCompare || selectedChatCompare.id !== newMessageRecieved.chat.id){
-        if(!notification.includes(newMessageRecieved)){
-          setNotification([newMessageRecieved, ...notification]);
-          setFetchAgain(!fetchAgain);
-        }
+    const onMessage = (message) => {
+      if (message.chat.id === selectedChatId) {
+        setMessages((prev) => [...prev, message]);
       } else {
-        
-        setMessages([...messages, newMessageRecieved]);
+        setNotification((prev) => [message, ...prev]);
+        setFetchAgain((prev) => !prev);
       }
-    });
-  });
+    };
+    const onTyping = (chatId) => chatId === selectedChatId && setIsTyping(true);
+    const onStopTyping = (chatId) => chatId === selectedChatId && setIsTyping(false);
 
+    socket.on("message received", onMessage);
+    socket.on("typing", onTyping);
+    socket.on("stop typing", onStopTyping);
+    return () => {
+      socket.off("message received", onMessage);
+      socket.off("typing", onTyping);
+      socket.off("stop typing", onStopTyping);
+    };
+  }, [selectedChatId, setNotification, setFetchAgain]);
 
-  const fetchMessages = async () => {
-    if(!selectedChat) return;
+  const fetchMessages = useCallback(async () => {
+    if (!selectedChatId) return;
+    setLoading(true);
     try {
-      setLoading(true);
-      const {data} = await axios.get(`/api/message/${selectedChat.id}`,{withCredentials: true});
+      const {data} = await axios.get(`/api/message/${selectedChatId}`);
       setMessages(data);
-      setLoading(false);
-      socket.emit("join chat", selectedChat.id);
     } catch (error) {
       toast({
-				title: "Error Occured!",
-				description: "Failed to load the Message",
-				status: "error",
-				duration: 5000,
-				isClosable: true,
-				position: "bottom",
-			});
-
+        title: "Error Occurred!",
+        description: "Failed to load the messages",
+        status: "error",
+        duration: 5000,
+        isClosable: true,
+        position: "bottom",
+      });
+    } finally {
+      setLoading(false);
     }
-    
+  }, [selectedChatId, toast]);
 
-  };
+  useEffect(() => {
+    if (!selectedChatId) return;
+    const socket = socketRef.current;
+    const join = () => socket.emit("join chat", selectedChatId);
+
+    setMessages([]);
+    fetchMessages();
+    if (socket.connected) join();
+    socket.on("connect", join); // rejoin after a dropped connection
+
+    return () => {
+      stopTyping(selectedChatId);
+      setIsTyping(false);
+      socket.off("connect", join);
+      socket.emit("leave chat", selectedChatId);
+    };
+  }, [selectedChatId, fetchMessages, stopTyping]);
 
   const sendMessage = async (event) => {
-    if (event.key === "Enter" && newMessage) {
-      socket.emit("stop typing", selectedChat.id);
-      try {
-        setNewMessage("");
-        const {data} = await axios.post("/api/message", {
-          content: newMessage,
-          chatId: selectedChat.id,
-        }, {headers : {"Content-Type" : "application/json", withCredentials: true}});
-       
-        socket.emit("new message", data);
-        setMessages([...messages, data]);
-      } catch (error) {
-        toast({
-				title: "Error Occured!",
-				description: "Failed to send the Message",
-				status: "error",
-				duration: 5000,
-				isClosable: true,
-				position: "bottom",
-			});
-      }
+    if (event.key !== "Enter" || !newMessage.trim()) return;
+
+    stopTyping(selectedChatId);
+    setNewMessage("");
+    try {
+      const {data} = await axios.post("/api/message", {
+        content: newMessage,
+        chatId: selectedChatId,
+      });
+      setMessages((prev) => [...prev, data]);
+    } catch (error) {
+      setNewMessage(newMessage);
+      toast({
+        title: "Error Occurred!",
+        description: "Failed to send the message",
+        status: "error",
+        duration: 5000,
+        isClosable: true,
+        position: "bottom",
+      });
     }
   };
+
   const typingHandler = (e) => {
     setNewMessage(e.target.value);
-    
-    if(!socketConnected) return;
 
-    if(!typing) {
-      setTyping(true);
-      socket.emit("typing", selectedChat.id);
-    }
-    let lastTypingTime = new Date().getTime();
-    let timerLength = 3000;
-    setTimeout(() => {
-      let timeNow = new Date().getTime();
-      let timeDiff = timeNow - lastTypingTime;
-
-      if(timeDiff >= timerLength && typing) {
-        socket.emit("stop typing", selectedChat.id);
-        setTyping(false);
-      }
-    }, timerLength);
-
+    // Announce typing once, then again only after a pause.
+    if (!typingTimerRef.current) socketRef.current.emit("typing", selectedChatId);
+    clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = setTimeout(() => stopTyping(selectedChatId), TYPING_TIMEOUT_MS);
   };
-
-
-
 
   return (<>{selectedChat ? (
   <>
@@ -159,7 +168,7 @@ const SingleChat = ({ fetchAgain, setFetchAgain}) => {
         
       />
       {!selectedChat.isgroupchat ? (
-        <>{ console.log(selectedChat)}{getSender(user,selectedChat.users)}
+        <>{getSender(user,selectedChat.users)}
         <ProfileModal user={getSenderFull(user,selectedChat.users)}/>
         </>) : 
       (<>{selectedChat.chatname.toUpperCase()}
@@ -189,7 +198,7 @@ const SingleChat = ({ fetchAgain, setFetchAgain}) => {
       <FormControl onKeyDown={sendMessage} isRequired mt={3}>
         {isTyping?<div>
           <Lottie
-            options={defaultOptions}
+            options={lottieOptions}
             width={70}
             style={{ marginBottom: 15, marginLeft: 0}}
           />

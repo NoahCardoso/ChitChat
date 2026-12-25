@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {Box} from "@chakra-ui/react";
 import {ChatState} from "../Context/ChatProvider";
 import SideDrawer from "../components/extras/SideDrawer";

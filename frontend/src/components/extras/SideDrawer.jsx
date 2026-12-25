@@ -1,13 +1,12 @@
 
-import { Tooltip, Box, Button, Icon, Text, Menu, MenuButton, Avatar, MenuList,
+import { Tooltip, Box, Button, Text, Menu, MenuButton, Avatar, MenuList,
 	MenuItem, Drawer, useDisclosure, DrawerOverlay, DrawerContent, 
 	DrawerHeader, DrawerBody, Input, 
 	useToast,
 	Spinner
  } from '@chakra-ui/react';
-import { BellIcon, ChevronDownIcon } from "@chakra-ui/icons"
+import { BellIcon, ChevronDownIcon, SearchIcon } from "@chakra-ui/icons"
 import React, {useState} from 'react'
-import SearchIcon from '@mui/icons-material/Search';
 import {ChatState} from "../../Context/ChatProvider"
 import ProfileModal from './ProfileModal';
 import { useHistory } from 'react-router-dom';
@@ -21,25 +20,40 @@ const SideDrawer = () => {
 	
 	const [search, setSearch] = useState("");
 	const [searchResult, setSearchResult] = useState([]);
-  //const [searchResult, setSearchResult] = useState([]);
 	const [loading, setLoading] = useState(false);
 	const [loadingChat, setLoadingChat] = useState();
 	const { isOpen, onOpen, onClose } = useDisclosure();
-	const {user, setSelectedChat, chats, setChats, notification, setNotification} = ChatState();
+	const {user, setUser, setSelectedChat, chats, setChats, notification, setNotification} = ChatState();
 
 	const history = useHistory();
-	const logoutHandler = () => {
+	const logoutHandler = async () => {
+		try {
+			await axios.post("/api/user/logout");
+		} catch (err) {
+			toast({
+				title: "Failed to log out",
+				status: "error",
+				duration: 5000,
+				isClosable: true,
+				position: "bottom",
+			});
+			return;
+		}
 		localStorage.removeItem("userInfo");
+		setSelectedChat();
+		setChats([]);
+		setNotification([]);
+		setUser();
 		history.push("/");
 	};
 
 	const toast = useToast();
 
-	const handleSearch= async(query) => {
+	const handleSearch = async () => {
 
-		if (!query) {
+		if (!search) {
 			toast({
-				title: "Please Fill all the Feilds!",
+				title: "Please Fill all the Fields!",
 				status: "warning",
 				duration: 5000,
 				isClosable: true,
@@ -50,7 +64,7 @@ const SideDrawer = () => {
 
 		try {
 			setLoading(true);
-			const { data } = await axios.get(`/api/user?search=${search}`, {
+			const { data } = await axios.get(`/api/user?search=${encodeURIComponent(search)}`, {
 				withCredentials: true,
 			});
 
@@ -60,7 +74,7 @@ const SideDrawer = () => {
 			
 		} catch(err) {
 			toast({
-				title: "Error Occured!",
+				title: "Error Occurred!",
 				description: "Failed to load the Search Results",
 				status: "error",
 				duration: 5000,
@@ -88,19 +102,18 @@ const SideDrawer = () => {
 
 
 			setSelectedChat(data);
-			setLoadingChat(false);
 			onClose();
-			
 		} catch(err) {
 			toast({
-				title: "Error Occured!",
+				title: "Error Occurred!",
 				description: "Error fetching the chat",
 				status: "error",
 				duration: 5000,
 				isClosable: true,
 				position: "bottom-left",
 			});
-			console.log(err);
+		} finally {
+			setLoadingChat(false);
 		}
 	};
   return (<div>
@@ -115,7 +128,7 @@ const SideDrawer = () => {
 	>
 		<Tooltip label="Search Users to chat" hasArrow placement="bottom-end">
 			<Button variant="ghost" onClick={onOpen}>
-				<i className="fas fa-search"/>
+				<SearchIcon/>
 				<Text display={{base: "none",md: "flex"}} px="4"> Search User </Text>
 			</Button>
 		</Tooltip>

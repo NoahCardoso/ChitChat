@@ -1,54 +1,38 @@
-// auth.js
+import bcrypt from "bcrypt";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
-import bcrypt from "bcrypt";
+import db from "../config/db.js";
 
-export function ensureAuthenticated(req, res, next) {
-  if (req.isAuthenticated()) {
-    return next();
-  }
+export const ensureAuthenticated = (req, res, next) => {
+  if (req.isAuthenticated()) return next();
   res.status(401).json({ message: "Unauthorized - please login" });
-}
+};
 
-
-export function initializePassport(db) {
-  passport.use(
-    new LocalStrategy(
-      { usernameField: "email", passwordField: "password" },
-      async (email, password, done) => {
-        try {
-          const result = await db.query("SELECT * FROM users WHERE email = $1", [email]);
-          if (result.rows.length === 0) {
-            return done(null, false, { message: "No user found" });
-          }
-          const user = result.rows[0];
-          const isValid = await bcrypt.compare(password, user.password);
-          if (!isValid) {
-            return done(null, false, { message: "Incorrect password" });
-          }
-          return done(null, user);
-        } catch (err) {
-          return done(err);
-        }
-      }
-    )
-  );
-
-  passport.serializeUser((user, done) => done(null, user.id));
-
-  passport.deserializeUser(async (id, done) => {
+passport.use(
+  new LocalStrategy({ usernameField: "email" }, async (email, password, done) => {
     try {
-      const result = await db.query("SELECT * FROM users WHERE id = $1", [id]);
-      if (result.rows.length === 0) {
-        return done(null, false);
+      const { rows } = await db.query("SELECT * FROM users WHERE email = $1", [email]);
+      if (!rows[0] || !(await bcrypt.compare(password, rows[0].password))) {
+        // Same message for both cases, so it doesn't reveal which emails exist.
+        return done(null, false, { message: "Invalid email or password" });
       }
-      done(null, result.rows[0]);
+      const { id, name, pic } = rows[0];
+      done(null, { id, name, email: rows[0].email, pic });
     } catch (err) {
       done(err);
     }
-  });
+  })
+);
 
-  return passport.initialize();
-}
+passport.serializeUser((user, done) => done(null, user.id));
 
-export default {ensureAuthenticated, initializePassport};
+passport.deserializeUser(async (id, done) => {
+  try {
+    const { rows } = await db.query("SELECT id, name, email, pic FROM users WHERE id = $1", [id]);
+    done(null, rows[0] || false);
+  } catch (err) {
+    done(err);
+  }
+});
+
+export default passport;

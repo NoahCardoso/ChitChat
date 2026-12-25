@@ -10,44 +10,42 @@ const GroupChatModal = ({children}) => {
   const {isOpen, onOpen, onClose} = useDisclosure();
   const [groupChatName, setGroupChatName] = useState();
   const [selectedUsers, setSelectedUsers] = useState([]);
-  const [search, setSearch] = useState("");
   const [searchResult, setSearchResult] = useState([]);
   const [loading, setLoading] = useState(false);
-  const {user, chats, setChats} = ChatState()
+  const {chats, setChats} = ChatState()
   const toast = useToast();
 
   const handleSearch = async (query) => {
-    setSearch(query);
-    if (!query){
+    if (!query) {
+      setSearchResult([]);
       return;
-
     }
 
     try {
       setLoading(true);
 
-      const { data } = await axios.get(`/api/user?search=${search}`, {
+      const { data } = await axios.get(`/api/user?search=${encodeURIComponent(query)}`, {
         withCredentials: true,
       });
-      setLoading(false)
-      setSearchResult(data)
+      setSearchResult(data);
     } catch (error) {
       toast({
-				title: "Error Occured!",
+				title: "Error Occurred!",
 				description: "Failed to load the Search Results",
 				status: "error",
 				duration: 5000,
 				isClosable: true,
 				position: "bottom-left",
 			});
-
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleSubmit = async () => {
-    if(!groupChatName || !selectedUsers) {
+    if(!groupChatName || !selectedUsers.length) {
       toast({
-				title: "Please fill all the feilds!",
+				title: "Please fill all the fields!",
 				status: "warning",
 				duration: 5000,
 				isClosable: true,
@@ -58,7 +56,7 @@ const GroupChatModal = ({children}) => {
     try {
       const { data } = await axios.post(`/api/chat/group`, {
         name: groupChatName,
-        users: JSON.stringify(selectedUsers.map((u) => u.id)),
+        users: selectedUsers.map((u) => u.id),
         
       },{ withCredentials: true});
 
@@ -74,7 +72,7 @@ const GroupChatModal = ({children}) => {
     } catch (error) {
       toast({
 				title: "Failed to Create the Chat!",
-        description: error.response.data,
+        description: error.response?.data?.message,
 				status: "error",
 				duration: 5000,
 				isClosable: true,
@@ -88,7 +86,7 @@ const GroupChatModal = ({children}) => {
   };
 
   const handleGroup = (userToAdd) => {
-    if(selectedUsers.includes(userToAdd)){
+    if(selectedUsers.some((u) => u.id === userToAdd.id)){
       toast({
         title: "User already added",
         status: "warning",
@@ -117,13 +115,13 @@ const GroupChatModal = ({children}) => {
           <ModalCloseButton />
           <ModalBody display="flex" flexDir="column" alignItems="center">
             <FormControl>
-              <Input placeholder="Chat Name" md={3} onChange={(e) => setGroupChatName(e.target.value)}></Input>
+              <Input placeholder="Chat Name" mb={3} onChange={(e) => setGroupChatName(e.target.value)}></Input>
             </FormControl>
             <FormControl>
-              <Input placeholder="Add Users" md={1} onChange={(e) => handleSearch(e.target.value)}></Input>
+              <Input placeholder="Add Users" mb={1} onChange={(e) => handleSearch(e.target.value)}></Input>
             </FormControl>
             <Box w="100%" display="flex" flexWrap="wrap">
-            {selectedUsers.map(u => (<UserBadgeItem key={user.id} user={u} handleFunction={() => handleDelete(u)}/>))}
+            {selectedUsers.map(u => (<UserBadgeItem key={u.id} user={u} handleFunction={() => handleDelete(u)}/>))}
             </Box>
             
             {loading?<div>loading</div> : (searchResult?.slice(0,4).map(user => (<UserListItem key={user.id} user={user} handleFunction={() => handleGroup(user)}></UserListItem>)))}

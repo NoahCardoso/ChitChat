@@ -1,13 +1,21 @@
 import express from "express";
-import {ensureAuthenticated} from "../middleware/authMiddleware.js";
-import {accessChat, fetchChats, createGroupChat, renameGroup, addToGroup, removeFromGroup} from "../controllers/chatControllers.js";
+import {
+  accessChat,
+  addToGroup,
+  createGroupChat,
+  fetchChats,
+  removeFromGroup,
+  renameGroup,
+} from "../controllers/chatControllers.js";
+import { ensureAuthenticated } from "../middleware/authMiddleware.js";
+
 const router = express.Router();
 
-router.route("/").post(ensureAuthenticated, accessChat);
-router.route("/").get(ensureAuthenticated, fetchChats); 
-router.route("/group").post(ensureAuthenticated, createGroupChat); 
-router.route("/group-rename").put(ensureAuthenticated, renameGroup); 
-router.route("/group-remove").put(ensureAuthenticated, removeFromGroup); 
-router.route("/group-add").put(ensureAuthenticated, addToGroup); 
+router.use(ensureAuthenticated);
+router.route("/").get(fetchChats).post(accessChat);
+router.post("/group", createGroupChat);
+router.put("/group-rename", renameGroup);
+router.put("/group-add", addToGroup);
+router.put("/group-remove", removeFromGroup);
 
 export default router;

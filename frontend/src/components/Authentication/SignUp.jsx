@@ -31,6 +31,7 @@ const SignUp = () => {
 				isClosable: true,
 				position: "bottom"
 			});
+			setLoading(false);
 			return;
 		}
 		
@@ -43,7 +44,7 @@ const SignUp = () => {
 				method:"post",
 				body: data,
 			}).then((res) => res.json()).then(data => {
-				setPic(data.url.toString());
+				setPic(data.secure_url);
 				setLoading(false);
 			}).catch((err) => {
 				console.log(err);
@@ -68,7 +69,7 @@ const SignUp = () => {
 		setLoading(true);
 		if ( !name || !email || !password || !confirmPassword){
 			toast({
-				title: "Please Fill all the Feilds!",
+				title: "Please Fill all the Fields!",
 				status: "warning",
 				duration: 5000,
 				isClosable: true,
@@ -86,13 +87,13 @@ const SignUp = () => {
 				isClosable: true,
 				position: "bottom"
 			});
+			setLoading(false);
 			return;
 		}
 		try {
 			const config = {
 				headers: {
 					"Content-type": "application/json",
-					withCredentials: true,
 				},
 			};
 			const {data} = await axios.post("/api/user",{name,email,password,pic}, config);
@@ -111,9 +112,9 @@ const SignUp = () => {
 			
 		} catch (error) {
 			toast({
-				title: "Error Occured!",
+				title: "Error Occurred!",
 				status: "error",
-				description: error.response.data.message,
+				description: error.response?.data?.message,
 				duration: 5000,
 				isClosable: true,
 				position: "bottom"
@@ -139,7 +140,7 @@ const SignUp = () => {
 		<FormLabel>Password</FormLabel>
 		<InputGroup>
 			<Input placeholder="Enter Your Password"
-			type={show ? "text": "Enter Password"}
+			type={show ? "text": "password"}
 				onChange={(e) => setPassword(e.target.value)} autoComplete="new-password"/>
 			<InputRightElement width="4.5rem">
 				<Button h="1.75rem" size="sm" onClick={handleClick}>{show ? "Hide" : "Show"}</Button>
@@ -147,7 +148,7 @@ const SignUp = () => {
 			</InputRightElement>
 		</InputGroup>
 		</FormControl>
-		<FormControl id="password" isRequired>
+		<FormControl id="confirmPassword" isRequired>
 		<FormLabel>Confirm Password</FormLabel>
 		<InputGroup>
 			<Input placeholder="Confirm Password"

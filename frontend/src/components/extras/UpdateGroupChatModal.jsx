@@ -8,8 +8,7 @@ import UserListItem from "../UserAvatar/UserListItem";
 
 const UpdateGroupChatModal = ({ fetchAgain, setFetchAgain, fetchMessages }) => {
   const  { isOpen, onOpen, onClose} = useDisclosure();
-  const [groupChatName, setGroupChatName] = useState();
-  const [search, setSearch] = useState("");
+  const [groupChatName, setGroupChatName] = useState("");
   const [searchResult, setSearchResult] = useState([]);
   const [loading, setLoading] = useState(false);
   const [renameLoading, setRenameLoading] = useState(false);
@@ -38,8 +37,8 @@ const UpdateGroupChatModal = ({ fetchAgain, setFetchAgain, fetchMessages }) => {
       setLoading(false);
     } catch (error) {
       toast({
-				title: "Error Occured!",
-				description: error.response.data.message,
+				title: "Error Occurred!",
+				description: error.response?.data?.message,
 				status: "error",
 				duration: 5000,
 				isClosable: true,
@@ -63,7 +62,7 @@ const UpdateGroupChatModal = ({ fetchAgain, setFetchAgain, fetchMessages }) => {
       
     } catch (err){
       toast({
-        title: "Error Occured!",
+        title: "Error Occurred!",
         description: err.response.data.message,
         status: "error",
         duration: 5000,
@@ -78,13 +77,13 @@ const UpdateGroupChatModal = ({ fetchAgain, setFetchAgain, fetchMessages }) => {
   };
 
   const handleSearch = async(query) => {
-    setSearch(query);
 		if (!query) {
+			setSearchResult([]);
 			return;
 		}
 		try {
 			setLoading(true);
-			const { data } = await axios.get(`/api/user?search=${search}`, {
+			const { data } = await axios.get(`/api/user?search=${encodeURIComponent(query)}`, {
 				withCredentials: true,
 			});
 			setSearchResult(data);
@@ -93,7 +92,7 @@ const UpdateGroupChatModal = ({ fetchAgain, setFetchAgain, fetchMessages }) => {
 			
 		} catch(err) {
 			toast({
-				title: "Error Occured!",
+				title: "Error Occurred!",
 				description: "Failed to load the Search Results",
 				status: "error",
 				duration: 5000,
@@ -136,7 +135,15 @@ const UpdateGroupChatModal = ({ fetchAgain, setFetchAgain, fetchMessages }) => {
       setFetchAgain(!fetchAgain);
 			setLoading(false);
     } catch (error) {
-      
+      toast({
+        title: "Error Occurred!",
+        description: error.response?.data?.message,
+        status: "error",
+        duration: 5000,
+        isClosable: true,
+        position: "bottom",
+      });
+      setLoading(false);
     }
   };
 
@@ -163,7 +170,7 @@ const UpdateGroupChatModal = ({ fetchAgain, setFetchAgain, fetchMessages }) => {
             >
               {selectedChat.users.map((u) => (
                 <UserBadgeItem
-                  key={user.id}
+                  key={u.id}
                   user={u}
                   handleFunction={() => handleRemove(u)}
                 />))}
@@ -193,8 +200,6 @@ const UpdateGroupChatModal = ({ fetchAgain, setFetchAgain, fetchMessages }) => {
               />
             </FormControl>
             {loading ? (<Spinner size="lg"/>) : (searchResult?.map((user) => (<UserListItem key={user.id} user={user} handleFunction={() => handleAddUser(user)}/>)))}
-          </ModalBody>
-          <ModalBody>
           </ModalBody>
 
           <ModalFooter>

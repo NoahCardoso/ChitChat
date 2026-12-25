@@ -1,5 +1,5 @@
 import { Box, Button, Stack, useToast, Text } from '@chakra-ui/react'
-import React, { useState, useEffect } from 'react'
+import React, { useCallback, useEffect } from 'react'
 import { ChatState } from '../Context/ChatProvider';
 import axios from 'axios';
 import { AddIcon } from '@chakra-ui/icons';
@@ -10,18 +10,17 @@ import GroupChatModal from './extras/GroupChatModal';
 
 const MyChats = ({ fetchAgain }) => {
   
-  const [loggedzUser, setLoggedUser] = useState();
   const {selectedChat, setSelectedChat, user, chats, setChats} = ChatState();
 
   const toast = useToast();
 
-  const fetchChats = async () => {
+  const fetchChats = useCallback(async () => {
   try {
-    const {data} = await axios.get("/api/chat",{withCredentials: true});
+    const {data} = await axios.get("/api/chat");
     setChats(data);
   } catch (error) {
     toast({
-				title: "Error Occured!",
+				title: "Error Occurred!",
 				description: "Failed to load the chats",
 				status: "error",
 				duration: 5000,
@@ -29,12 +28,11 @@ const MyChats = ({ fetchAgain }) => {
 				position: "bottom-left",
 			});
   }
-  };
+  }, [setChats, toast]);
 
   useEffect(() => {
-    setLoggedUser(JSON.parse(localStorage.getItem("userInfo")));
     fetchChats();
-  }, [fetchAgain]);
+  }, [fetchAgain, fetchChats]);
 
 
   return (
@@ -83,24 +81,17 @@ const MyChats = ({ fetchAgain }) => {
       <Box
         onClick={() => setSelectedChat(chat)}
         cursor="pointer"
-        bg={selectedChat === chat ? "#38B2AC" : "#E8E8E8"}
-        color={selectedChat === chat ? "white" : "black"}
+        bg={selectedChat?.id === chat.id ? "#38B2AC" : "#E8E8E8"}
+        color={selectedChat?.id === chat.id ? "white" : "black"}
         px={3}
         py={2}
         borderRadius="lg"
         key={chat.id}
       >
         <Text>
-          {!chat.isgroupchat?(getSender(loggedzUser, chat.users)):(chat.chatname)}
+          {!chat.isgroupchat?(getSender(user, chat.users)):(chat.chatname)}
           
         </Text>
-        {/* <Text style={{ fontSize: '12px' }}>
-          {
-            chat?.latestmessage?.content && chat?.latestmessage?.sender?.name
-            ? `${chat.latestmessage.sender.name}: ${chat.latestmessage.content}`
-            : "No messages yet"
-          }
-        </Text> */}
       </Box>
       ))}</Stack>) : (<ChatLoading/>)}
     </Box>

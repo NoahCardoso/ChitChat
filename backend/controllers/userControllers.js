@@ -1,76 +1,58 @@
-import asyncHandler from "express-async-handler";
-import db from "../config/db.js";
 import bcrypt from "bcrypt";
+import db from "../config/db.js";
+import passport from "../middleware/authMiddleware.js";
+import { httpError } from "../middleware/errorMiddleware.js";
 
+const SALT_ROUNDS = 10;
 
-const saltRounds = 10;
-
-export const registerUser = asyncHandler(async (req, res) => {
-  const { name, email, password, pic } = req.body;
-
-  // Input validation
+export const registerUser = async (req, res, next) => {
+  const { name, email, password, pic } = req.body ?? {};
   if (!name || !email || !password) {
-    res.status(400);
-    throw new Error("Please enter all the fields");
+    throw httpError(400, "Please enter all the fields");
   }
 
-  // Check if user already exists
-  const result = await db.query("SELECT email FROM users WHERE email = $1", [email]);
-
-  if (result.rows.length > 0) {
-    res.status(400);
-    throw new Error("User already exists");
-  }
-
-  // Insert new user
-  const insertResult = await db.query(
-    "INSERT INTO users (name, email, password, pic) VALUES ($1, $2, $3, $4) RETURNING id",
-    [name, email, await bcrypt.hash(password, saltRounds), pic]
+  const hash = await bcrypt.hash(password, SALT_ROUNDS);
+  const { rows } = await db.query(
+    `INSERT INTO users (name, email, password, pic)
+     SELECT $1, $2, $3, $4
+     WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = $2)
+     RETURNING id, name, email, pic`,
+    [name, email, hash, pic]
   );
+  if (!rows[0]) throw httpError(400, "User already exists");
 
-  const insertedUserId = insertResult.rows[0].id;
+  req.logIn(rows[0], (err) => {
+    if (err) return next(err);
+    res.status(201).json(rows[0]);
+  });
+};
 
-  if (insertedUserId) {
-    res.status(201).json({
-      _id: insertedUserId,
-      name,
-      email,
-      pic,
+export const loginUser = (req, res, next) => {
+  passport.authenticate("local", (err, user, info) => {
+    if (err) return next(err);
+    if (!user) return next(httpError(401, info?.message || "Login failed"));
+
+    req.logIn(user, (err) => {
+      if (err) return next(err);
+      res.json(user);
     });
-  } else {
-    res.status(400);
-    throw new Error("Failed to create the user");
-  }
-});
+  })(req, res, next);
+};
 
-//auth
+export const logoutUser = (req, res, next) => {
+  req.logout((err) => {
+    if (err) return next(err);
+    res.sendStatus(204);
+  });
+};
 
-export const allUsers = asyncHandler(async (req, res) => {
-  
-  const search = req.query.search;
-  const currentUserId = req.user?.id;
-
-  try {
-    let users;
-
-    if (search) {
-      const keyword = `%${search}%`;
-      users = await db.query(
-        `SELECT * FROM users WHERE (name ILIKE $1 OR email ILIKE $1) AND id != $2`,
-        [keyword, currentUserId || -1]
-      );
-    } else {
-      users = await db.query(
-        `SELECT * FROM users WHERE id != $1`,
-        [currentUserId || -1]
-      );
-    }
-
-    res.json(users.rows);
-  } catch (err) {
-    console.error("Error fetching users:", err);
-    res.status(500).json({ error: "Failed to fetch users" });
-  }
-});
-
-
+export const searchUsers = async (req, res) => {
+  const { rows } = await db.query(
+    `SELECT id, name, email, pic
+     FROM users
+     WHERE id != $1 AND (name ILIKE $2 OR email ILIKE $2)
+     ORDER BY name`,
+    [req.user.id, `%${req.query.search ?? ""}%`]
+  );
+  res.json(rows);
+};

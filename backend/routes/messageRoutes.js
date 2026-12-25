@@ -1,10 +1,11 @@
 import express from "express";
+import { allMessages, sendMessage } from "../controllers/messageControllers.js";
 import { ensureAuthenticated } from "../middleware/authMiddleware.js";
-import { sendMessage, allMessages } from "../controllers/messageControllers.js";
 
 const router = express.Router();
 
-router.route("/:chatId").get(ensureAuthenticated,allMessages);
-router.route("/").post(ensureAuthenticated,sendMessage);
+router.use(ensureAuthenticated);
+router.post("/", sendMessage);
+router.get("/:chatId", allMessages);
 
 export default router;

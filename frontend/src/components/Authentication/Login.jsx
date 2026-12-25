@@ -21,7 +21,7 @@ const Login = () => {
 		setLoading(true);
 		if ( !email || !password){
 			toast({
-				title: "Please Fill all the Feilds!",
+				title: "Please Fill all the Fields!",
 				status: "warning",
 				duration: 5000,
 				isClosable: true,
@@ -53,9 +53,9 @@ const Login = () => {
 
 		} catch (error) {
 			toast({
-				title: "Error Occured!",
+				title: "Error Occurred!",
 				status: "error",
-				description: error.response.data.message,
+				description: error.response?.data?.message,
 				duration: 5000,
 				isClosable: true,
 				position: "bottom"

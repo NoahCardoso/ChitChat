@@ -1,14 +1,9 @@
 export const getSender = (loggedUser, users) => {
-  if (!users || users.length < 2) {
-    console.log("ERROR"+users);
-  };
-  
-  return users[0].id === loggedUser.id ? users[1].name : users[0].name;
+  return getSenderFull(loggedUser, users)?.name;
 };
 
 export const getSenderFull = (loggedUser, users) => {
-
-  return users[0].id === loggedUser.id ? users[1] : users[0];
+  return users.find((u) => u.id !== loggedUser.id);
 };
 
 export const isSameSender = (messages, m, i, userId) => {
