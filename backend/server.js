@@ -10,11 +10,15 @@ import authMiddleware from "./middleware/authMiddleware.js";
 import session from "express-session";
 import passport from "passport";
 import cors from "cors";
+
+import env from "dotenv";
+import { Server } from "socket.io";
+import path from "path";
+
+env.config();
+
 const app = express();
 const port = process.env.PORT || 5000;
-import { Server } from "socket.io";
-
-
 db.connect();
 
 app.use(bodyParser.urlencoded({ extended: true }));
@@ -34,19 +38,30 @@ app.use(cors({
   credentials: true,
 }));
 
-app.get("/api/chats", (req,res) => {
-	res.json(chats);
-});
-
-app.get("/api/chats/:id", (req,res) => {
-	const chat = chats.find((chat) => req.params.id === chat._id);
-	
-	res.json(chat);
-});
-
 app.use("/api/user",userRoutes);
 app.use("/api/chat",chatRoutes);
 app.use("/api/message",messageRoutes);
+
+ // --Deployment--
+
+const __dirname = path.resolve();
+if(process.env.NODE_ENV === "production"){
+  
+  app.use(express.static(path.join(__dirname, "/frontend/build")));
+  console.log(path.join(__dirname, "frontend", "build", "index.html"));
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, "frontend", "build", "index.html"));
+  });
+
+  
+} else {
+  app.get("/", (req, res) => {
+    res.send("API is Running Successfully");
+  })
+}
+
+// -------------
+
 
 app.use(errorMiddleware.notFound);
 app.use(errorMiddleware.errorHandler);
@@ -55,6 +70,9 @@ app.use(errorMiddleware.errorHandler);
 const server = app.listen(port, () =>{
 	console.log(`server listening on port ${port}`);
 });
+
+
+
 
 const io = new Server(server, {
   pingTimeout: 60000,

@@ -1,6 +1,12 @@
-import pg from "pg";
+
 import env from "dotenv";
-env.config({path: "./../.env"});
+import path from "path";
+import pg from "pg";
+
+
+env.config({
+  path: path.resolve(process.cwd(), "/home/ncard/bootcamp/projects/PERN/.env"),
+});
 
 const db = new pg.Client({
   user: process.env.PG_USER,

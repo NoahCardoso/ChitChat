@@ -122,7 +122,7 @@ const SignUp = () => {
 		}
 	};
   return (
-	<VStack spacing="5px" color="black">
+	<VStack spacing="10px" color="black">
 		<FormControl id="fName" isRequired>
 		<FormLabel>Name</FormLabel>
 		<Input placeholder="Enter Your Name"

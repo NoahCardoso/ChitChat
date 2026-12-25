@@ -4,7 +4,7 @@ import { sendMessage, allMessages } from "../controllers/messageControllers.js";
 
 const router = express.Router();
 
-router.route("/").post(ensureAuthenticated,sendMessage);
 router.route("/:chatId").get(ensureAuthenticated,allMessages);
+router.route("/").post(ensureAuthenticated,sendMessage);
 
 export default router;

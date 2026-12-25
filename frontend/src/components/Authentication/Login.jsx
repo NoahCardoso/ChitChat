@@ -64,7 +64,7 @@ const Login = () => {
 		}
 	};
   return (
-	<VStack spacing="5px" color="black">
+	<VStack spacing="10px" color="black">
 	
 
 		<FormControl id="email" isRequired>
