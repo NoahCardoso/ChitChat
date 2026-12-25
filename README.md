@@ -35,8 +35,8 @@ A real-time chat app with one-to-one and group messaging, built with PostgreSQL,
 You need Node.js 20 or later and PostgreSQL.
 
 ```bash
-git clone https://github.com/NoahCardoso/chat-app.git
-cd chat-app
+git clone https://github.com/NoahCardoso/ChitChat.git
+cd ChitChat
 npm install
 npm install --legacy-peer-deps --prefix frontend
 
