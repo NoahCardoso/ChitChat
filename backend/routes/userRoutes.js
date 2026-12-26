@@ -4,7 +4,8 @@ import { ensureAuthenticated } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-router.route("/").post(registerUser).get(ensureAuthenticated, searchUsers);
+router.post(registerUser);
+router.get(ensureAuthenticated, searchUsers);
 router.post("/login", loginUser);
 router.post("/logout", logoutUser);
 

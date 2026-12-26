@@ -12,7 +12,8 @@ import { ensureAuthenticated } from "../middleware/authMiddleware.js";
 const router = express.Router();
 
 router.use(ensureAuthenticated);
-router.route("/").get(fetchChats).post(accessChat);
+router.get("/", fetchChats);
+router.post("/", accessChat);
 router.post("/group", createGroupChat);
 router.put("/group-rename", renameGroup);
 router.put("/group-add", addToGroup);
